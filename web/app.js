@@ -614,6 +614,55 @@ function renderScores() {
     <div class="score-item"><div class="score-top"><span>${escapeHtml(model.name)}</span><strong>${formatMetric(model.score)}</strong></div><div class="score-meter"><span style="width:${model.score ?? 0}%"></span></div></div>`).join('');
 }
 
+function renderCompetitors() {
+  const container = document.querySelector('#competitorBars');
+  const card = document.querySelector('#competitorCard');
+  if (!container || !card) return;
+  const rows = answerData.competitorSummary || [];
+  if (!rows.length) {
+    container.innerHTML = '<p class="comp-empty">暂未在配置中添加竞品关键词。可在 config.json 的 competitors 列表中加入竞品名称。</p>';
+    return;
+  }
+  const badge = document.querySelector('#competitorCountBadge');
+  if (badge) badge.textContent = `对比 ${rows.length} 个主体`;
+  container.innerHTML = rows.map(item => `
+    <div class="comp-row${item.isTargetBrand ? ' is-target' : ''}">
+      <div class="comp-meta">
+        <strong>${escapeHtml(item.name)}${item.isTargetBrand ? ' <span class="pill good">本品牌</span>' : ''}</strong>
+        <small>提及率 ${pct(item.mentionRate)} · 平均排名 ${formatMetric(item.averageRank)} · 提及 ${item.mentionCount ?? 0} 次</small>
+      </div>
+      <div class="comp-bar-wrap">
+        <div class="bar-track"><div class="bar-fill${item.isTargetBrand ? '' : ' is-comp'}" style="width:${item.shareOfVoicePercent ?? 0}%"></div></div>
+        <strong class="bar-value">${pct(item.shareOfVoicePercent)}</strong>
+      </div>
+    </div>`).join('');
+}
+
+function downloadExecutiveBrief() {
+  const isEn = document.documentElement.lang === 'en';
+  const brandName = (brandConfig.name || 'Brand').replace(/[<>&"]/g, '');
+  const competitors = answerData.competitorSummary || [];
+  const rows = answerData.records || [];
+  const available = rows.filter(r => r.status === 'ok');
+  const trend = (answerData.trend || [{}]).slice(-1)[0] || {};
+  const compRowsHtml = competitors.map(c => `<tr><td><strong>${escapeHtml(c.name)}</strong></td><td>${pct(c.mentionRate)}</td><td>${formatMetric(c.averageRank)}</td><td>${c.mentionCount ?? 0}</td><td>${pct(c.shareOfVoicePercent)}</td></tr>`).join('');
+  const missedMap = new Map();
+  available.forEach(r => {
+    if (!missedMap.has(r.prompt)) missedMap.set(r.prompt, { hits: 0, total: 0 });
+    const entry = missedMap.get(r.prompt);
+    entry.total += 1;
+    if (r.metrics?.brand_mentioned) entry.hits += 1;
+  });
+  const missedHtml = [...missedMap.entries()].filter(([, v]) => v.hits < v.total).map(([q, v]) => `<tr><td>${escapeHtml(q)}</td><td>${v.hits} / ${v.total}</td></tr>`).join('') || `<tr><td colspan="2">${isEn ? 'All monitored prompts mentioned the brand.' : '所有问题均已提及品牌。'}</td></tr>`;
+  const htmlDoc = `<!doctype html><html lang="${isEn ? 'en' : 'zh-CN'}"><head><meta charset="utf-8"><title>${isEn ? 'Executive GEO Visibility Brief' : 'GEO 执行简报'} - ${brandName}</title><style>@page{size:A4;margin:14mm}body{font:13.5px/1.55 Inter,"PingFang SC",sans-serif;color:#122026;padding:28px;max-width:920px;margin:auto}h1{color:#063b33;border-bottom:2px solid #063b33;padding-bottom:10px}h2{color:#063b33;margin-top:22px}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}.kpi{border:1px solid #d5e2df;border-radius:8px;padding:12px}.kpi span{font-size:11px;color:#51656c;display:block}.kpi strong{font-size:22px;color:#063b33}table{width:100%;border-collapse:collapse}th,td{padding:8px 10px;border-bottom:1px solid #e1ebe8;text-align:left}th{background:#f0f7f5}.print-btn{margin-bottom:14px;padding:8px 14px;background:#063b33;color:#fff;border:0;border-radius:6px;cursor:pointer}@media print{.print-btn{display:none}}</style></head><body><button class="print-btn" onclick="window.print()">${isEn ? 'Print / Save PDF' : '打印 / 保存 PDF'}</button><h1>${isEn ? 'Executive GEO Visibility Brief' : 'GEO 品牌可见度执行简报'} — ${brandName}</h1><p>${isEn ? 'Date' : '日期'}: ${latestDate} · ${isEn ? 'Question Set' : '问题集'}: ${escapeHtml(answerData.questionSet?.id || 'N/A')} · ${isEn ? 'Samples' : '有效样本'}: ${available.length}/${rows.length}</p><div class="kpis"><div class="kpi"><span>${isEn ? 'Mention Rate' : '品牌提及率'}</span><strong>${pct(trend.mentionRate)}</strong></div><div class="kpi"><span>${isEn ? 'Average Rank' : '平均排名'}</span><strong>${formatMetric(trend.averageRank)}</strong></div><div class="kpi"><span>${isEn ? 'Transparent Score' : '透明复现分'}</span><strong>${formatMetric(trend.averageScore)}</strong></div><div class="kpi"><span>${isEn ? 'Providers' : '接入模型'}</span><strong>${answerData.providerCount ?? 0}</strong></div></div><h2>${isEn ? 'Brand vs Competitor Share of Voice' : '品牌与竞品声量对比'}</h2><table><thead><tr><th>${isEn ? 'Entity' : '主体'}</th><th>${isEn ? 'Mention Rate' : '提及率'}</th><th>${isEn ? 'Avg Rank' : '平均排名'}</th><th>${isEn ? 'Mentions' : '提及次数'}</th><th>${isEn ? 'Share of Voice' : '声量占比'}</th></tr></thead><tbody>${compRowsHtml}</tbody></table><h2>${isEn ? 'Prompts Needing Optimization' : '待优化核心问题'}</h2><table><thead><tr><th>${isEn ? 'Prompt' : '监控问题'}</th><th>${isEn ? 'Mentions' : '提及率'}</th></tr></thead><tbody>${missedHtml}</tbody></table></body></html>`;
+  const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `geo-executive-brief-${latestDate}.html`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+
 document.querySelectorAll('.segmented button').forEach(button => button.addEventListener('click', () => {
   document.querySelectorAll('.segmented button').forEach(item => item.classList.remove('active'));
   button.classList.add('active');
@@ -678,6 +727,7 @@ document.querySelectorAll('.budget-inputs input').forEach(input => input.addEven
 renderOverview();
 renderTrend('mention');
 renderBars();
+renderCompetitors();
 renderScores();
 renderAliases();
 renderAnswerRecords();
@@ -685,3 +735,5 @@ renderMonitoring();
 renderProviderGuide();
 loadBudgetSettings();
 loadMonitoringSettings();
+document.querySelector('#exportBriefBtn')?.addEventListener('click', downloadExecutiveBrief);
+document.querySelector('#exportBriefNavBtn')?.addEventListener('click', downloadExecutiveBrief);

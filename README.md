@@ -32,6 +32,12 @@
 
 本项目由 **[桂林恒利原生物科技有限公司](https://heng-li-yuan.com/)**（**Guilin Hengliyuan Biotech Co., Ltd.**）在官网 GEO 实践中开发，并作为可复用的通用品牌监控工具开源。Apache-2.0 适用于代码；项目标识与公司商标不因代码开源而自动授权，详见 [TRADEMARKS.md](TRADEMARKS.md)。
 
+### v0.2.0 新增能力
+
+- **多竞品对比与声量占比（Share of Voice）**：在同批次回答中同步计算配置竞品的提及率、平均排名与声量占比，并在概览页新增竞品对比看板。
+- **一键导出执行简报（`export_brief.py` + 网页端导出）**：支持从命令行或网页侧栏直接生成可打印 A4 PDF 的执行简报（含 KPI、竞品声量、各模型表现与待优化问题）。
+- **扩展模型接入指南（`PROVIDERS.md`）**：新增 Moonshot Kimi、智谱 GLM 与 Perplexity Sonar 的 OpenAI 兼容接入模板。
+
 界面使用 MIT 许可的 [Tabler Icons](https://github.com/tabler/tabler-icons)，第三方许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ### 软件界面 / Interface

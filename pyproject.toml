@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "geo-visibility-lab"
-version = "0.1.1"
+version = "0.2.0"
 description = "Evidence-bounded GEO visibility monitoring for configurable brands and OpenAI-compatible models."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -21,4 +21,4 @@ classifiers = [
 ]
 
 [tool.setuptools]
-py-modules = ["domestic_geo", "build_web_data", "monitoring_runner", "dashboard_server"]
+py-modules = ["domestic_geo", "build_web_data", "monitoring_runner", "dashboard_server", "export_brief"]

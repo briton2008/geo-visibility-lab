@@ -443,6 +443,66 @@ def find_brand_rank(config: Dict[str, Any], answer: Dict[str, Any]) -> Optional[
     return min(ranks) if ranks else None
 
 
+def normalized_competitors(config: Dict[str, Any]) -> List[Dict[str, Any]]:
+    raw = config.get("competitors") or config.get("brand", {}).get("competitors", []) or []
+    items: List[Dict[str, Any]] = []
+    for entry in raw:
+        if isinstance(entry, str) and entry.strip():
+            name = entry.strip()
+            items.append({"name": name, "aliases": [name], "domains": []})
+        elif isinstance(entry, dict):
+            name = str(entry.get("name", "")).strip()
+            aliases = [str(a).strip() for a in entry.get("aliases", []) if str(a).strip()]
+            if name and name not in aliases:
+                aliases.insert(0, name)
+            elif not name and aliases:
+                name = aliases[0]
+            domains = [str(d).strip().casefold() for d in entry.get("domains", []) if str(d).strip()]
+            if name:
+                items.append({"name": name, "aliases": aliases, "domains": domains})
+    return items
+
+
+def score_competitors(config: Dict[str, Any], answer: Dict[str, Any], results: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    text = unicodedata.normalize("NFKC", str(answer.get("answer_markdown", "")))
+    valid_ids = {item.get("id") for item in results if item.get("id")}
+    used_ids = [item for item in answer.get("citations_used", []) if item in valid_ids]
+    used_results = [item for item in results if item.get("id") in used_ids]
+    domains = {canonical_domain(item["url"]) for item in used_results if item.get("url")}
+    entities = answer.get("recommended_entities", []) or []
+
+    output: Dict[str, Dict[str, Any]] = {}
+    for comp in normalized_competitors(config):
+        total_mentions = 0
+        matched_aliases: List[str] = []
+        for alias in comp["aliases"]:
+            spans = alias_spans(text, alias)
+            if spans:
+                matched_aliases.append(alias)
+                total_mentions += len(spans)
+        ranks = []
+        for entity in entities:
+            ename = str(entity.get("name", ""))
+            if any(alias_spans(ename, alias) for alias in comp["aliases"]):
+                try:
+                    ranks.append(int(entity["rank"]))
+                except (KeyError, TypeError, ValueError):
+                    pass
+        comp_domains = set(comp["domains"])
+        domain_cited = any(
+            d in comp_domains or any(d.endswith("." + cd) for cd in comp_domains)
+            for d in domains
+        ) if comp_domains else False
+        output[comp["name"]] = {
+            "mentioned": total_mentions > 0,
+            "mention_count": total_mentions,
+            "matched_aliases": matched_aliases,
+            "rank": min(ranks) if ranks else None,
+            "domain_cited": domain_cited,
+        }
+    return output
+
+
 def score_answer(config: Dict[str, Any], answer: Dict[str, Any], results: List[Dict[str, Any]]) -> Dict[str, Any]:
     text = str(answer.get("answer_markdown", ""))
     match = brand_match_details(config, text)
@@ -481,6 +541,7 @@ def score_answer(config: Dict[str, Any], answer: Dict[str, Any], results: List[D
             + official_component * weights["official_source_weight"],
             2,
         )
+    competitor_metrics = score_competitors(config, answer, results)
     return {
         "brand_mentioned": mentioned,
         "matched_aliases": match["matched_aliases"],
@@ -501,6 +562,7 @@ def score_answer(config: Dict[str, Any], answer: Dict[str, Any], results: List[D
         "identity_match_status": identity_match_status,
         "identity_evidence": identity_evidence,
         "matched_business_context": matched_offerings,
+        "competitor_metrics": competitor_metrics,
         "scoring_method": config["scoring"]["name"],
     }
 
@@ -542,6 +604,39 @@ def build_summary(records: List[Dict[str, Any]], scoring_name: str) -> Dict[str,
             else:
                 state = "unavailable"
         state_counts[state] = state_counts.get(state, 0) + 1
+
+    brand_mentions_total = sum(int(record.get("metrics", {}).get("mention_count", 0) or (1 if record.get("metrics", {}).get("brand_mentioned") else 0)) for record in available)
+    comp_names: List[str] = []
+    for record in available:
+        for name in (record.get("metrics", {}).get("competitor_metrics") or {}).keys():
+            if name not in comp_names:
+                comp_names.append(name)
+    comp_totals: Dict[str, int] = {}
+    for name in comp_names:
+        comp_totals[name] = sum(
+            int(((record.get("metrics", {}).get("competitor_metrics") or {}).get(name) or {}).get("mention_count", 0))
+            for record in available
+        )
+    voice_denominator = brand_mentions_total + sum(comp_totals.values())
+    competitor_summary: Dict[str, Dict[str, Any]] = {}
+    for name in comp_names:
+        comp_answers = [
+            record for record in available
+            if (((record.get("metrics", {}).get("competitor_metrics") or {}).get(name) or {}).get("mentioned"))
+        ]
+        comp_ranks = [
+            ((record.get("metrics", {}).get("competitor_metrics") or {}).get(name) or {}).get("rank")
+            for record in comp_answers
+            if (((record.get("metrics", {}).get("competitor_metrics") or {}).get(name) or {}).get("rank")) is not None
+        ]
+        competitor_summary[name] = {
+            "answer_mentions": len(comp_answers),
+            "mention_count": comp_totals[name],
+            "mention_rate_percent": round(len(comp_answers) * 100 / len(available), 2) if available else None,
+            "average_rank": round(sum(comp_ranks) / len(comp_ranks), 2) if comp_ranks else None,
+            "share_of_voice_percent": round(comp_totals[name] * 100 / voice_denominator, 2) if voice_denominator else None,
+        }
+
     return {
         "scoring_method": scoring_name,
         "prompt_count": len(records),
@@ -552,6 +647,8 @@ def build_summary(records: List[Dict[str, Any]], scoring_name: str) -> Dict[str,
         "english_name_mention_rate_percent": round(len(english_mentioned) * 100 / len(available), 2) if available else None,
         "average_rank": round(sum(ranked) / len(ranked), 2) if ranked else None,
         "average_visibility_score": round(sum(record["metrics"]["visibility_score"] for record in available) / len(available), 2) if available else None,
+        "brand_share_of_voice_percent": round(brand_mentions_total * 100 / voice_denominator, 2) if voice_denominator else None,
+        "competitor_summary": competitor_summary,
         "unique_citation_domain_count": len(domains),
         "citation_domains": domains,
         "result_state_counts": state_counts,

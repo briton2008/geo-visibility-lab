@@ -23,14 +23,37 @@ def main() -> None:
     for provider_index, provider in enumerate(PROVIDERS):
         for question_index, question in enumerate(QUESTIONS):
             mentioned = question_index in {1, 4}
+            comp_a_mentioned = question_index in {0, 1, 2}
+            comp_b_mentioned = question_index in {0, 2, 3}
             ranked = question_index == 1
             rank = provider_index % 3 + 2 if ranked else None
             score = float(72 - provider_index * 3) if ranked else (28.0 if mentioned else 0.0)
-            answer = (
-                "这是完全虚构的演示回答。示例品牌仅用于展示提及、排名和证据回溯界面。"
-                if mentioned
-                else "这是完全虚构的演示回答。本条未提及被监控的示例品牌。"
-            )
+            parts = ["这是完全虚构的演示回答。"]
+            if mentioned:
+                parts.append("示例品牌提供稳定供应与方案支持。")
+            else:
+                parts.append("本条未提及被监控的示例品牌。")
+            if comp_a_mentioned:
+                parts.append("常见候选还包括示例竞品甲。")
+            if comp_b_mentioned:
+                parts.append("部分评测会对比示例竞品乙。")
+            answer = "".join(parts)
+            competitor_metrics = {
+                "示例竞品甲": {
+                    "mentioned": comp_a_mentioned,
+                    "mention_count": 1 if comp_a_mentioned else 0,
+                    "matched_aliases": ["示例竞品甲"] if comp_a_mentioned else [],
+                    "rank": 1 if comp_a_mentioned and question_index == 0 else (2 if comp_a_mentioned else None),
+                    "domain_cited": False,
+                },
+                "示例竞品乙": {
+                    "mentioned": comp_b_mentioned,
+                    "mention_count": 1 if comp_b_mentioned else 0,
+                    "matched_aliases": ["示例竞品乙"] if comp_b_mentioned else [],
+                    "rank": 3 if comp_b_mentioned else None,
+                    "domain_cited": False,
+                },
+            }
             records.append({
                 "id": f"{provider['id']}:q{question_index + 1}",
                 "runAt": "2026-01-01T09:00:00+08:00",
@@ -65,12 +88,42 @@ def main() -> None:
                     "identity_match_status": "supported" if mentioned else "not_applicable",
                     "identity_evidence": ["official_domain_cited"] if mentioned else [],
                     "matched_business_context": ["示例产品"] if mentioned else [],
+                    "competitor_metrics": competitor_metrics,
                     "scoring_method": "transparent_replica_v1",
                 },
                 "answerMarkdown": answer,
                 "citations": [{"id": "S1", "position": 1, "title": "虚构演示来源", "url": "https://example.com/demo", "site": "example.com", "published_at": "", "score": 1.0}],
             })
     scores = [record["metrics"]["visibility_score"] for record in records]
+    competitor_summary = [
+        {
+            "name": "示例品牌",
+            "isTargetBrand": True,
+            "answerMentions": 12,
+            "mentionCount": 12,
+            "mentionRate": 40.0,
+            "averageRank": 3.0,
+            "shareOfVoicePercent": 25.0,
+        },
+        {
+            "name": "示例竞品甲",
+            "isTargetBrand": False,
+            "answerMentions": 18,
+            "mentionCount": 18,
+            "mentionRate": 60.0,
+            "averageRank": 1.67,
+            "shareOfVoicePercent": 37.5,
+        },
+        {
+            "name": "示例竞品乙",
+            "isTargetBrand": False,
+            "answerMentions": 18,
+            "mentionCount": 18,
+            "mentionRate": 60.0,
+            "averageRank": 3.0,
+            "shareOfVoicePercent": 37.5,
+        },
+    ]
     payload = {
         "dataClassification": "synthetic_demo",
         "project": "example-geo-monitor",
@@ -92,6 +145,7 @@ def main() -> None:
         "recordCount": len(records),
         "providers": PROVIDERS,
         "records": records,
+        "competitorSummary": competitor_summary,
         "trend": [{"date": "2026-01-01", "providerCount": 6, "runCount": 6, "answerCount": 30, "availableCount": 30, "unavailableCount": 0, "mentionRate": 40.0, "chineseMentionRate": 40.0, "englishMentionRate": 0.0, "averageRank": 3.0, "averageScore": round(sum(scores) / len(scores), 2)}],
         "modelTrend": {provider["id"]: [{"date": "2026-01-01", "providerCount": 1, "runCount": 1, "answerCount": 5, "availableCount": 5, "unavailableCount": 0, "mentionRate": 40.0, "chineseMentionRate": 40.0, "englishMentionRate": 0.0, "averageRank": index % 3 + 2, "averageScore": round(sum(record["metrics"]["visibility_score"] for record in records if record["modelProvider"] == provider["id"]) / 5, 2)}] for index, provider in enumerate(PROVIDERS)},
         "batchHistory": [{"runId": f"demo-{provider['id']}", "runAt": "2026-01-01T09:00:00+08:00", "runDate": "2026-01-01", "provider": provider["id"], "modelLabel": provider["label"], "status": "complete", "availableCount": 5, "promptCount": 5, "mentionRate": 40.0, "averageRank": index % 3 + 2, "averageScore": round(sum(record["metrics"]["visibility_score"] for record in records if record["modelProvider"] == provider["id"]) / 5, 2), "questionSetId": "example-zh-cn-v1"} for index, provider in enumerate(PROVIDERS)],

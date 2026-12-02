@@ -1,6 +1,6 @@
 # 模型接入指南 / Provider Setup
 
-> 最后核对：2026-09-21。供应商会调整模型名称、价格和接口范围；配置前请再次查看对应官方文档。
+> 最后核对：2026-12-02。供应商会调整模型名称、价格和接口范围；配置前请再次查看对应官方文档。
 
 GEO Visibility Lab 当前原生使用 **OpenAI-compatible Chat Completions** 请求格式。无需安装各厂商 SDK，只需要四项配置：完整 `endpoint`、模型 `name`、密钥环境变量 `env_key` 和展示名称 `label`。
 
@@ -186,6 +186,48 @@ Gemini 官方提供 OpenAI compatibility，可直接接入：
 本项目当前使用 Chat Completions；请选择官方模型列表中兼容该接口且支持结构化 JSON 输出的模型。
 
 - [OpenAI 模型列表](https://platform.openai.com/docs/models)
+
+## Kimi (Moonshot 官方直连)
+
+```json
+"kimi-direct": {
+  "label": "Kimi (Moonshot)",
+  "endpoint": "https://api.moonshot.cn/v1/chat/completions",
+  "name": "kimi-k2.5",
+  "env_key": "MOONSHOT_API_KEY",
+  "temperature": 0,
+  "max_tokens": 2200,
+  "timeout_seconds": 120
+}
+```
+
+## 智谱 GLM 官方直连
+
+```json
+"glm-direct": {
+  "label": "Zhipu GLM",
+  "endpoint": "https://open.bigmodel.cn/api/paas/v4/chat/completions",
+  "name": "glm-4.5-air",
+  "env_key": "ZHIPU_API_KEY",
+  "temperature": 0,
+  "max_tokens": 2200,
+  "timeout_seconds": 120
+}
+```
+
+## Perplexity Sonar (带联网引用的海外参照)
+
+```json
+"perplexity-sonar": {
+  "label": "Perplexity Sonar",
+  "endpoint": "https://api.perplexity.ai/chat/completions",
+  "name": "sonar",
+  "env_key": "PERPLEXITY_API_KEY",
+  "temperature": 0,
+  "max_tokens": 2200,
+  "timeout_seconds": 120
+}
+```
 
 ## Claude 与非 OpenAI-compatible 接口
 

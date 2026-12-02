@@ -172,6 +172,51 @@ def build_rows(root: Path = ROOT) -> dict:
     providers.sort(key=lambda provider: provider["label"])
     trends, model_trends = build_trends(config, reports)
     active = geo.active_question_set(config)
+    available_rows = [row for row in rows if row.get("status") == "ok"]
+    brand_mentions_total = sum(
+        int((row.get("metrics") or {}).get("mention_count", 0) or (1 if (row.get("metrics") or {}).get("brand_mentioned") else 0))
+        for row in available_rows
+    )
+    brand_mentioned_answers = [row for row in available_rows if (row.get("metrics") or {}).get("brand_mentioned")]
+    brand_ranks = [(row.get("metrics") or {}).get("brand_rank") for row in brand_mentioned_answers if (row.get("metrics") or {}).get("brand_rank") is not None]
+    comp_entries = geo.normalized_competitors(config)
+    comp_names = [item["name"] for item in comp_entries]
+    for row in available_rows:
+        for name in ((row.get("metrics") or {}).get("competitor_metrics") or {}).keys():
+            if name not in comp_names:
+                comp_names.append(name)
+    comp_totals = {
+        name: sum(int((((row.get("metrics") or {}).get("competitor_metrics") or {}).get(name) or {}).get("mention_count", 0)) for row in available_rows)
+        for name in comp_names
+    }
+    voice_denom = brand_mentions_total + sum(comp_totals.values())
+    competitor_rows = []
+    if comp_names or available_rows:
+        competitor_rows.append({
+            "name": brand.get("aliases", [brand.get("name", "Brand")])[0] if brand.get("aliases") else brand.get("name", "Brand"),
+            "isTargetBrand": True,
+            "answerMentions": len(brand_mentioned_answers),
+            "mentionCount": brand_mentions_total,
+            "mentionRate": round(len(brand_mentioned_answers) * 100 / len(available_rows), 2) if available_rows else None,
+            "averageRank": round(sum(brand_ranks) / len(brand_ranks), 2) if brand_ranks else None,
+            "shareOfVoicePercent": round(brand_mentions_total * 100 / voice_denom, 2) if voice_denom else None,
+        })
+    for name in comp_names:
+        matched_rows = [row for row in available_rows if (((row.get("metrics") or {}).get("competitor_metrics") or {}).get(name) or {}).get("mentioned")]
+        ranks = [
+            (((row.get("metrics") or {}).get("competitor_metrics") or {}).get(name) or {}).get("rank")
+            for row in matched_rows
+            if (((row.get("metrics") or {}).get("competitor_metrics") or {}).get(name) or {}).get("rank") is not None
+        ]
+        competitor_rows.append({
+            "name": name,
+            "isTargetBrand": False,
+            "answerMentions": len(matched_rows),
+            "mentionCount": comp_totals[name],
+            "mentionRate": round(len(matched_rows) * 100 / len(available_rows), 2) if available_rows else None,
+            "averageRank": round(sum(ranks) / len(ranks), 2) if ranks else None,
+            "shareOfVoicePercent": round(comp_totals[name] * 100 / voice_denom, 2) if voice_denom else None,
+        })
     return {
         "dataClassification": "local_real_collection",
         "project": config.get("project", "local-geo-monitor"),
@@ -198,6 +243,7 @@ def build_rows(root: Path = ROOT) -> dict:
         "records": rows,
         "trend": trends,
         "modelTrend": model_trends,
+        "competitorSummary": competitor_rows,
         "batchHistory": history_rows(config, reports),
         "monitoringPlan": {
             "enabled": bool(plan.get("enabled", False)),

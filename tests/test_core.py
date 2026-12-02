@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 import domestic_geo as geo
 import build_web_data
 import dashboard_server
+import export_brief
 import monitoring_runner
 
 
@@ -419,6 +420,47 @@ class DomesticGeoTests(unittest.TestCase):
         changed = {"records": [{"prompt": "问题B"}]}
         self.assertTrue(build_web_data.question_set_compatible(matching, active))
         self.assertFalse(build_web_data.question_set_compatible(changed, active))
+
+    def test_competitor_scoring_and_executive_brief_export(self):
+        config = copy.deepcopy(self.config)
+        config["competitors"] = ["示例竞品甲", {"name": "示例竞品乙", "aliases": ["示例竞品乙", "Competitor B"], "domains": ["compb.example"]}]
+        results = [
+            {"id": "S1", "url": "https://example.com/zh/"},
+            {"id": "S2", "url": "https://compb.example/product"},
+        ]
+        answer = {
+            "answer_markdown": "1. 示例品牌 [S1] 2. 示例竞品甲 3. Competitor B [S2]",
+            "recommended_entities": [
+                {"name": "示例品牌", "rank": 1, "evidence_ids": ["S1"]},
+                {"name": "示例竞品甲", "rank": 2, "evidence_ids": []},
+                {"name": "Competitor B", "rank": 3, "evidence_ids": ["S2"]},
+            ],
+            "citations_used": ["S1", "S2"],
+        }
+        scored = geo.score_answer(config, answer, results)
+        self.assertIn("competitor_metrics", scored)
+        self.assertEqual(scored["competitor_metrics"]["示例竞品甲"]["rank"], 2)
+        self.assertTrue(scored["competitor_metrics"]["示例竞品乙"]["domain_cited"])
+
+        summary = geo.build_summary([{"status": "ok", "metrics": scored}], "transparent_replica_v1")
+        self.assertEqual(summary["competitor_summary"]["示例竞品甲"]["mention_count"], 1)
+        self.assertAlmostEqual(summary["brand_share_of_voice_percent"], 33.33, places=2)
+
+        payload = {
+            "brand": {"name": "示例天然食品有限公司"},
+            "questionSet": {"id": "example-zh-cn-v1"},
+            "generatedAt": "2026-12-02T10:00:00+08:00",
+            "dataClassification": "synthetic_demo",
+            "trend": [{"mentionRate": 100.0, "averageRank": 1.0, "averageScore": 100.0, "availableCount": 1, "answerCount": 1}],
+            "competitorSummary": [
+                {"name": "示例品牌", "isTargetBrand": True, "mentionRate": 100.0, "averageRank": 1.0, "mentionCount": 1, "shareOfVoicePercent": 33.3},
+                {"name": "示例竞品甲", "isTargetBrand": False, "mentionRate": 100.0, "averageRank": 2.0, "mentionCount": 1, "shareOfVoicePercent": 33.3},
+            ],
+            "records": [{"status": "ok", "modelProvider": "p1", "modelLabel": "Model 1", "prompt": "Q1", "metrics": scored}],
+        }
+        html_en = export_brief.render_executive_brief_html(payload, lang="en")
+        self.assertIn("Executive GEO Visibility Brief", html_en)
+        self.assertIn("示例竞品甲", html_en)
 
 
 if __name__ == "__main__":

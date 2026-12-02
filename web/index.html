@@ -53,7 +53,7 @@
         <p class="nav-label">系统</p>
         <button class="nav-item" data-page="settings"><span><svg class="ui-icon"><use href="#icon-settings"/></svg></span>监控配置</button>
         <button class="nav-item" data-page="setup"><span><svg class="ui-icon"><use href="#icon-plug"/></svg></span>模型接入</button>
-        <button class="nav-item" disabled><span><svg class="ui-icon"><use href="#icon-download"/></svg></span>报告导出</button>
+        <button class="nav-item" id="exportBriefNavBtn" type="button"><span><svg class="ui-icon"><use href="#icon-download"/></svg></span>报告导出</button>
       </nav>
       <div class="sidebar-foot"><span class="status-dot"></span><div><strong id="sidebarProviderCount">6 个模型已接入</strong><small id="sidebarLatestDate">最近采集 2026-01-01</small></div></div>
     </aside>
@@ -80,7 +80,7 @@
         </section>
         <div class="page-head">
           <div><h1>数据概览</h1><p>一览品牌在不同大模型中的曝光、排名与采集趋势</p></div>
-          <div class="updated">数据更新 <strong id="overviewUpdatedAt">2026-01-01 09:00</strong></div>
+          <div class="page-head-actions"><div class="updated">数据更新 <strong id="overviewUpdatedAt">2026-01-01 09:00</strong></div><button type="button" class="export-brief-btn" id="exportBriefBtn"><svg class="ui-icon"><use href="#icon-download"/></svg> 导出执行简报</button></div>
         </div>
 
         <section class="filters" aria-label="首页筛选">
@@ -116,6 +116,11 @@
             <div class="card-head"><div><h2>模型对比</h2><p id="modelCompareMeta">六模型同题、同批次</p></div><button class="select compact">提及率 <b><svg class="ui-icon"><use href="#icon-chevron-down"/></svg></b></button></div>
             <div class="model-bars" id="modelBars"></div>
           </article>
+        </section>
+
+        <section class="card competitor-card" id="competitorCard" aria-label="竞品声量对比">
+          <div class="card-head"><div><h2>品牌与竞品声量对比</h2><p>对比目标品牌与配置竞品在同批有效回答中的提及率、平均排名与声量占比 (Share of Voice)</p></div><span class="overall-badge" id="competitorCountBadge">Multi-Competitor Benchmark</span></div>
+          <div class="competitor-bars" id="competitorBars"></div>
         </section>
 
         <section class="bottom-grid">

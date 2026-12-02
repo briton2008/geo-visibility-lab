@@ -2,7 +2,13 @@
 
 All notable changes to GEO Visibility Lab are documented here.
 
-## Unreleased
+## [0.2.0] - 2026-12-02
+
+### Added
+
+- **Multi-Competitor Benchmarking & Share of Voice**: Added `score_competitors()` in `domestic_geo.py`, competitor aggregation in `build_summary()` and `build_web_data.py`, and an interactive **Brand vs Competitor Share of Voice** card on the Overview dashboard (`web/index.html`, `web/app.js`).
+- **Executive Brief Export (`export_brief.py` + UI Export)**: Added standalone `export_brief.py` CLI and enabled one-click printable HTML/PDF executive brief export directly from the dashboard sidebar and overview header.
+- **Expanded Provider Playbooks (`PROVIDERS.md`)**: Added official OpenAI-compatible setup snippets for Moonshot Kimi Direct, Zhipu GLM Direct, and Perplexity Sonar alongside Alibaba Cloud Bailian, Volcengine Ark, DeepSeek, Gemini, and OpenAI.
 
 ### Removed
 
@@ -46,5 +52,6 @@ All notable changes to GEO Visibility Lab are documented here.
 - Release checks inspect Git-tracked release files while keeping ignored private runtime data outside the public package.
 - Tests use the public example configuration and no longer depend on a user's private local `config.json`.
 
+[0.2.0]: https://github.com/briton2008/geo-visibility-lab/releases/tag/v0.2.0
 [0.1.1]: https://github.com/briton2008/geo-visibility-lab/releases/tag/v0.1.1
 [0.1.0]: https://github.com/briton2008/geo-visibility-lab/releases/tag/v0.1.0

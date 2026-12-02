@@ -70,6 +70,12 @@
     '提及模型': 'Mentioning models',
     '结果': 'Result',
     '模型透明复现分': 'Transparent score by model',
+    '导出执行简报': 'Export executive brief',
+    '品牌与竞品声量对比': 'Brand vs competitor share of voice',
+    '对比目标品牌与配置竞品在同批有效回答中的提及率、平均排名与声量占比 (Share of Voice)': 'Compare your target brand against configured competitors on mention rate, average rank, and share of voice across valid answers.',
+    '本品牌': 'Target brand',
+    '暂未在配置中添加竞品关键词。可在 config.json 的 competitors 列表中加入竞品名称。': 'No competitors configured yet. Add competitor names in config.json under competitors.',
+    'Multi-Competitor Benchmark': 'Multi-Competitor Benchmark',
     '引用证据': 'Citation evidence',
     '模型引用与搜索辅助证据分开核验': 'Model citations and search evidence are verified separately.',
     '暂不生成总排行榜': 'No overall leaderboard yet',
@@ -310,6 +316,8 @@
       .replace(/每天\s+(\d{2}:\d{2})/g, 'Daily at $1')
       .replace(/Daily at (\d{2}:\d{2}) · (\d+)个模型 · 每批(\d+)次搜索和(\d+)次模型调用/g, 'Daily at $1 · $2 models · $3 search and $4 model calls per batch')
       .replace(/(\d+) 个模型 · (\d+) 个问题/g, '$1 models · $2 questions')
+      .replace(/对比 (\d+) 个主体/g, 'Comparing $1 entities')
+      .replace(/提及率 ([^·]+) · 平均排名 ([^·]+) · 提及 (\d+) 次/g, 'Mention rate $1 · Avg rank $2 · $3 mentions')
       .replace(/(\d+) 次搜索 \+ (\d+) 次模型/g, '$1 search calls + $2 model calls')
       .replace(/约\s+([\d.]+)\s+次/g, 'About $1')
       .replace(/约\s+¥([\d.]+)/g, 'About ¥$1')
